@@ -31,9 +31,10 @@ For a full, worked walk-through that uses this very template, see the
 # 1. Clone the template
 # git clone https://github.com/traitecoevo/traits.build-template.git
 
-# 2. Install the build engine
+# 2. Install the build engine, and remake, which runs the pipeline
 # install.packages("remotes")
 remotes::install_github("traitecoevo/traits.build")
+remotes::install_github("richfitz/remake")
 
 # 3. Build the database from the repository root
 library(traits.build)
@@ -48,6 +49,18 @@ traits.use::summarise_database(austraits, "trait_name")
 ```
 
 `install_github("traitecoevo/traits.build")` installs the `develop` branch, the repository's default. That version reads each dataset's own reference from `source: dataset:`, the shape this template uses; the 2.2.0 release (`traitecoevo/traits.build@v2.2.0`) still expects the older `source: primary:`.
+
+## Regenerating the pipeline
+
+`remake.yml` is written by `traits.build`, from the datasets it is told to include. Write it again, from the repository root, after adding a dataset or when a new version of `traits.build` changes how a database is built:
+
+```r
+traits.build::build_setup_pipeline(method = "remake", database_name = "austraits")
+```
+
+It includes every folder in `data/` that holds both a `metadata.yml` and its data. The `tutorial_dataset_*` folders have no `metadata.yml` until you work through their tutorials in the book, so they are not built.
+
+The [build workflow](.github/workflows/build.yml) builds this repository against the current `traits.build` on every push and pull request to `master` and once a week, by this route and by the `build.R` route the book uses, and runs `dataset_test()` on the example datasets.
 
 > **Note on build tooling.** The pipeline currently uses [`remake`](https://github.com/richfitz/remake),
 > which is no longer actively maintained. The development version of `traits.build` can also write a

@@ -1,0 +1,106 @@
+# Builds the template with the current traits.build, by the two routes a new
+# user is told to follow, and tests its example datasets. Nothing here changes
+# when traits.build does, so the weekly run is what notices that the template
+# has stopped building. GitHub pauses a schedule after 60 days without a commit
+# to the repository; re-enable it from the Actions tab.
+
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "0 18 * * 0"   # Monday morning, eastern Australia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      # What the README installs: traits.build from its default branch, and
+      # remake, which traits.build only suggests
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            github::traitecoevo/traits.build
+            github::richfitz/remake
+
+      - name: Build with remake.yml, as the README describes
+        shell: Rscript {0}
+        run: |
+          library(traits.build)
+          remake::make("all")
+
+          # remake.yml is expected to build every dataset that has a
+          # metadata.yml, which is what regenerating it includes
+          austraits <- readRDS("export/data/curr/austraits.rds")
+          with_metadata <- basename(dirname(Sys.glob("data/*/metadata.yml")))
+          stopifnot(
+            inherits(austraits, "traits.build"),
+            "remake.yml does not build exactly the datasets that have a metadata.yml; regenerate it" =
+              setequal(unique(austraits$traits$dataset_id), with_metadata)
+          )
+          print(traits.use::summarise_database(austraits, "trait_name"))
+
+      - name: Build with a new build.R, as the traits.build book describes
+        shell: Rscript {0}
+        run: |
+          library(traits.build)
+          build_setup_pipeline(method = "base", database_name = "traits.build_database")
+          source("build.R")
+
+          # The two routes build the same database, apart from the record of
+          # when and how it was built
+          austraits <- readRDS("export/data/curr/austraits.rds")
+          tables <- setdiff(names(austraits), "build_info")
+          stopifnot(
+            setequal(names(traits.build_database), names(austraits)),
+            isTRUE(all.equal(traits.build_database[tables], austraits[tables]))
+          )
+
+      - name: Test the datasets that are built
+        shell: Rscript {0}
+        run: |
+          library(traits.build)
+          dataset_ids <- basename(dirname(Sys.glob("data/*/metadata.yml")))
+          # `dataset_test()` reports failures without stopping; `FailReporter` stops
+          dataset_test(
+            dataset_ids,
+            reporter = testthat::MultiReporter$new(reporters = list(
+              testthat::SummaryReporter$new(),
+              testthat::FailReporter$new()
+            ))
+          )
+
+      # remake.yml is written by traits.build, so a change to its template
+      # leaves the copy here behind. That is worth knowing but is not a failure
+      # while the copy still builds, which the first step has checked
+      - name: Note whether remake.yml is what traits.build now writes
+        shell: Rscript {0}
+        run: |
+          library(traits.build)
+          committed <- readLines("remake.yml")
+          build_setup_pipeline(method = "remake", database_name = "austraits")
+          if (!identical(readLines("remake.yml"), committed)) {
+            cat(
+              "::warning file=remake.yml::remake.yml differs from the file the current traits.build writes.",
+              "Regenerate it with the command under 'Regenerating the pipeline' in the README.\n"
+            )
+          }

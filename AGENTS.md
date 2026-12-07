@@ -21,6 +21,8 @@ compilation you can copy to bootstrap your own database.
   in R with the `traits.build` package installed, e.g. `remake::make()` (or `traits.build`'s build
   helpers), which runs the targets in `remake.yml` to produce the combined `austraits` object.
 
+- **CI:** `.github/workflows/build.yml` builds the template against the current `traits.build` (its default branch, as the README installs it) on every push and pull request to `master` and once a week: `remake::make("all")` from the committed `remake.yml`, then a fresh `build_setup_pipeline()` + `source("build.R")` as the book teaches, then `dataset_test()` on the example datasets. A red weekly run with no change here means `traits.build` changed; regenerate `remake.yml` with the command in the README's "Regenerating the pipeline" before looking further.
+
 Default branch is `master`.
 
 > Gotcha: `remake.yml` is auto-generated from `traits.build`'s `remake.yml.whisker` — edit the
