@@ -55,15 +55,12 @@ traits.use::summarise_database(austraits, "trait_name")
 `remake.yml` is written by `traits.build`, from the datasets it is told to include. Write it again, from the repository root, after adding a dataset or when a new version of `traits.build` changes how a database is built:
 
 ```r
-traits.build::build_setup_pipeline(
-  dataset_ids = c("example_dataset_1", "example_dataset_2"),
-  method = "remake", database_name = "austraits"
-)
+traits.build::build_setup_pipeline(method = "remake", database_name = "austraits")
 ```
 
-Left out, `dataset_ids` takes every folder in `data/` that holds both a `metadata.yml` and its data. The `tutorial_dataset_*` folders have no `metadata.yml` until you work through their tutorials in the book, so they are not built.
+It includes every folder in `data/` that holds both a `metadata.yml` and its data. The `tutorial_dataset_*` folders have no `metadata.yml` until you work through their tutorials in the book, so they are not built.
 
-The [build workflow](.github/workflows/build.yml) builds this repository against the current `traits.build` on every change and once a week, by this route and by the `build.R` route the book uses, and runs `dataset_test()` on the example datasets.
+The [build workflow](.github/workflows/build.yml) builds this repository against the current `traits.build` on every push and pull request to `master` and once a week, by this route and by the `build.R` route the book uses, and runs `dataset_test()` on the example datasets.
 
 > **Note on build tooling.** The pipeline currently uses [`remake`](https://github.com/richfitz/remake),
 > which is no longer actively maintained. The development version of `traits.build` can also write a

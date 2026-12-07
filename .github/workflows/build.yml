@@ -48,11 +48,14 @@ jobs:
           library(traits.build)
           remake::make("all")
 
+          # remake.yml is expected to build every dataset that has a
+          # metadata.yml, which is what regenerating it includes
           austraits <- readRDS("export/data/curr/austraits.rds")
-          wired <- c("example_dataset_1", "example_dataset_2")
+          with_metadata <- basename(dirname(Sys.glob("data/*/metadata.yml")))
           stopifnot(
             inherits(austraits, "traits.build"),
-            setequal(unique(austraits$traits$dataset_id), wired)
+            "remake.yml does not build exactly the datasets that have a metadata.yml; regenerate it" =
+              setequal(unique(austraits$traits$dataset_id), with_metadata)
           )
           print(traits.use::summarise_database(austraits, "trait_name"))
 
@@ -67,7 +70,10 @@ jobs:
           # when and how it was built
           austraits <- readRDS("export/data/curr/austraits.rds")
           tables <- setdiff(names(austraits), "build_info")
-          stopifnot(isTRUE(all.equal(traits.build_database[tables], austraits[tables])))
+          stopifnot(
+            setequal(names(traits.build_database), names(austraits)),
+            isTRUE(all.equal(traits.build_database[tables], austraits[tables]))
+          )
 
       - name: Test the datasets that are built
         shell: Rscript {0}
@@ -91,10 +97,7 @@ jobs:
         run: |
           library(traits.build)
           committed <- readLines("remake.yml")
-          build_setup_pipeline(
-            dataset_ids = c("example_dataset_1", "example_dataset_2"),
-            method = "remake", database_name = "austraits"
-          )
+          build_setup_pipeline(method = "remake", database_name = "austraits")
           if (!identical(readLines("remake.yml"), committed)) {
             cat(
               "::warning file=remake.yml::remake.yml differs from the file the current traits.build writes.",
